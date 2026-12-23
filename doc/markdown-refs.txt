@@ -2,8 +2,9 @@
 
                                                         *markdown-refs*
 Type the ] in [link text] or ![alt text] to see references in the current
-buffer. Type to filter and accept with your usual completion key to insert
-[label]. You can also type the opening [ yourself or edit an existing label.
+buffer. Type to filter by label or destination URL. Accept with your usual
+completion key to insert [label], not the URL. You can also type the opening
+[ yourself or edit an existing label.
 Typing ( instead starts a normal inline link.
 
 Requires Neovim 0.11+ with markdown and markdown_inline Tree-sitter parsers.

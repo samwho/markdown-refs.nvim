@@ -79,6 +79,8 @@ for _, text in ipairs({
   '[link]|(url)',
   '[link]|[ref]',
   '[link] |',
+  '[link].|',
+  '[link]/|',
   '[link]:|',
   '[link][]|',
   '![link][]|',
@@ -191,6 +193,24 @@ lines({ '[link][two w', '', '[no match]: a', '[two words]: b' })
 local items = completion.items(buf, 0, 12, 11)
 eq(1, #items, 'retain previous word when Blink starts a new keyword')
 eq('two words]', items[1].textEdit.newText, 'multi-word completion')
+
+-- When Blink restarts its keyword after a slash, narrow the list using
+-- the preceding URL fragment without losing the replacement range.
+local url = 'https://github.com/laravel/framework'
+for _, opener in ipairs({ '[link]', '[link][' }) do
+  local prefix = opener .. 'gthb.com/'
+  local line = prefix .. 'lar'
+  lines({ line, '', '[4]: ' .. url, '[5]: https://example.com/laravel' })
+  local matches = completion.items(buf, 0, #line, #prefix)
+  eq(1, #matches, 'match previous URL fragment')
+  local item = matches[1]
+  eq('4', item.label, 'show only the reference label')
+  eq('4 ' .. url, item.filterText, 'search label and destination')
+  local edit = item.textEdit
+  eq('[link][4]', line:sub(1, edit.range.start.character) .. edit.newText, 'insert only the label')
+  eq(#line, edit.range['end'].character, 'replace the entire search')
+end
+
 lines({ '[link][' })
 eq({}, completion.items(buf, 0, 7), 'no definitions')
 local opts = plugin.blink({ 'markdown', 'mdx' })

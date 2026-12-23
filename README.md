@@ -5,6 +5,8 @@ the current buffer. Works with **blink.cmp** and **nvim-cmp**.
 
 ![Closing the link text opens the reference menu. Typing qu narrows it to queues, and accepting inserts both brackets.](doc/demo.gif)
 
+- Fuzzy-search labels and URLs. For `[4]: https://github.com/laravel/framework`,
+  type `github` or `framework` and accept to insert `[4]`.
 - Shows labels and destinations, including unsaved definitions below the cursor.
 - Uses your existing completion menu, matching and keybindings. Inside a
   reference, other sources stay hidden even when nothing matches.
@@ -68,6 +70,11 @@ cmp.setup.filetype('markdown', {
 
 For MDX too, replace `'markdown'` with `{ 'markdown', 'mdx' }`. If you already
 have Markdown-specific sources, pass that list to `cmp_sources` instead.
+
+Matching follows your completion engine's settings. To let nvim-cmp match
+`gthb` against `github.com` or search across punctuation, optionally add
+`matching = { disallow_partial_fuzzy_matching = false, disallow_symbol_nonprefix_matching = false }`
+to the filetype options above. This affects all Markdown sources.
 
 ## Try it
 

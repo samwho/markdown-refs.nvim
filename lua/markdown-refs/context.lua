@@ -58,9 +58,9 @@ local function find(buf, tick, row, col)
   local closing = before:match('()%]%[[^%[%]]*$')
   local add_opener = not closing
   if add_opener then
-    -- Offer the entire [label] after link text. Allow typing a search word
-    -- directly, but stop on whitespace, an inline link or a definition.
-    closing = before:match('()%][%w_%-]*$')
+    -- Allow URL punctuation once a search has started, but don't treat
+    -- punctuation immediately after a link as part of a search.
+    closing = before:match('()%]$') or before:match('()%][%w_%-][%w_%-./:#+]*$')
     if not closing or masked:sub(closing + 1, closing + 1):find('[%[(:]') then
       return
     end
