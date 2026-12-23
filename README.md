@@ -8,48 +8,135 @@ to search the references already in your buffer.
 after you leave Insert mode, and before saving. The plugin never writes a file
 itself. [Turn off automatic edits][configuration] to use completion alone.
 
-## Paste a link
+## Complete by label or URL
 
-`[read this](https://example.org)` becomes `[read this][1]` with
-`[1]: https://example.org` at the bottom. If a name already points to that
-URL, the plugin uses it. Paste the same destination twice and you still get
-one definition.
+Type the closing `]` in `[link text]` or `![alt text]`. Filter the menu and
+accept with your usual **blink.cmp** or **nvim-cmp** keys. Only references
+from this buffer appear, including unsaved definitions.
 
-![Pasting the guide URL reuses docs. Two more links share the new number 1.](doc/convert.gif)
+![Typing the closing bracket opens Blink. Typing queu narrows the list to queues and Enter inserts the reference.](doc/demo.gif)
+
+<details>
+<summary>Search a URL when you don't remember the reference number</summary>
+
+Type `gthb` to find the GitHub URL. Accepting inserts `[2]`, not the URL.
+
+![Typing gthb matches the GitHub URL in Blink. The completed link reads Browse the code, with reference number 2.](doc/url.gif)
+
+</details>
+
+## Convert inline links
+
+Type or paste an inline link and leave Insert mode. With `convert = true`,
+the URL and any title move to a numbered definition at the bottom.
+
+![Neovim converts an inline guide link when Insert mode ends, preserving its Quick start title.](doc/convert.gif)
+
+<details>
+<summary>Reuse an existing name instead of creating a duplicate · <code>deduplicate</code></summary>
+
+The pasted Redis URL already has a name, `cache`. Both links now use it.
+Two new links to the same destination can also share a single number.
+
+![Pasting a second link to redis.io reuses the existing cache definition.](doc/deduplicate.gif)
+
+</details>
 
 ## Keep references in reading order
 
 Definitions move to the bottom in order of first use. Names keep their
-spelling. Numbers start at 1 and count only numbered references. Insert a
-link in the middle and every later use of a shifted number updates with it,
-including image references.
-
-![A map link moves its definition to the top. Adding and removing a link renumbers the others. Saving drops the unused definition.](doc/order.gif)
+spelling. Numbers start at 1 and count only numbered references.
 
 Unused definitions stay available for completion while you edit.
-**Saving removes unused named and numbered definitions** and closes gaps
-in the numbering. Set `prune_on_save = false` to keep unused definitions.
+**Saving removes unused named and numbered definitions** unless you set
+`prune_on_save = false`.
+
+<details>
+<summary>Move named definitions into first-use order · <code>sort</code></summary>
+
+Move Braga below Porto with `:move +1`. Here, `on_change = false` lets you
+see the difference between the list and its definitions until `:w`.
+
+![Moving Braga down one line and saving moves its definition below Porto.](doc/sort.gif)
+
+</details>
+
+<details>
+<summary>Insert a link in the middle · <code>renumber</code></summary>
+
+Munich becomes stop 2. Vienna and Budapest shift to 3 and 4 in both the
+text and the definitions. Image references are updated too.
+
+![Inserting Munich after Paris renumbers the later links and their definitions.](doc/renumber.gif)
+
+</details>
+
+<details>
+<summary>Remove unused definitions on write · <code>prune_on_save</code></summary>
+
+Delete the Emacs link with `dd`, then save. Its definition disappears and
+Helix becomes number 2. This example also uses `on_change = false`.
+
+![Deleting Emacs leaves its definition in place until a write removes it and closes the gap.](doc/prune_on_save.gif)
+
+</details>
 
 Definitions in blockquotes and lists stay in place. Numbers are skipped if
 using them would turn literal bracketed text into a link.
 
-## Complete by label or URL
+## Choose when to format
 
-Type the closing `]` in `[link text]` or `![alt text]`. Use your existing
-**blink.cmp** or **nvim-cmp** keys to filter, accept or dismiss. Only
-references from this buffer appear, including unsaved definitions. Accepting
-inserts the label, not the URL.
+<details>
+<summary>Format after an edit, then undo and redo · <code>on_change</code></summary>
 
-![Typing qu finds queues. Searching gthb finds the GitHub URL and inserts reference 4.](doc/demo.gif)
+After a normal-mode edit or leaving Insert mode, formatting waits for
+200 ms of idle time. Press `u` to undo just the rewrite or `Ctrl-R` to redo it.
+
+![A pasted announcement link is converted on leaving Insert mode, undone, and redone.](doc/on_change.gif)
+
+</details>
+
+<details>
+<summary>Wait until you write the file · <code>on_save</code></summary>
+
+Set `on_change = false`. Both links stay inline until you type `:w`.
+
+![Two inline links become numbered references on write, not on leaving Insert mode.](doc/on_save.gif)
+
+</details>
+
+<details>
+<summary>Keep completion without automatic edits · <code>enabled = false</code></summary>
+
+Setting `enabled = false` disables formatting, not completion. Blink still
+completes the image reference. Even on save, `[the docs](docs.md)` stays
+inline and the unused `logo` definition stays in the file.
+
+![Blink completes the diagram image. Saving leaves the inline docs link and unused logo definition alone.](doc/enabled.gif)
+
+</details>
+
+<details>
+<summary>Skip a single buffer · <code>vim.b.markdown_refs_disable</code></summary>
+
+Run `:let b:markdown_refs_disable = v:true` in the current buffer.
+Other files keep their usual settings.
+
+![A buffer-local switch keeps a newly typed third link inline after saving.](doc/buffer.gif)
+
+</details>
 
 ## Format Markdown inside MDX
+
+Set `on_change = false` and `on_save = false` to run `:MarkdownRefs` by
+hand. Here, only the links inside the component's prose change.
+
+![Running MarkdownRefs converts two links in JSX children but leaves attributes, expressions and inline code alone.](doc/mdx.gif)
 
 The formatter uses [micromark][micromark] with MDX, GFM and frontmatter
 extensions. It edits parser token ranges rather than serializing the document.
 Code, JSX attributes, expressions and imports are not link text. Bare URLs,
 autolinks and inline images stay inline.
-
-![Running MarkdownRefs converts links in JSX children but leaves attributes, expressions and code alone.](doc/mdx.gif)
 
 The formatter parses the result again to check link targets and definitions
 before applying edits. If parsing or validation fails, it leaves the buffer
