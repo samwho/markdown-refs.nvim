@@ -1,0 +1,51 @@
+*markdown-refs.txt*    Markdown reference completion
+
+                                                        *markdown-refs*
+Type the ] in [link text] or ![alt text] to see references in the current
+buffer. Type to filter and accept with your usual completion key to insert
+[label]. You can also type the opening [ yourself or edit an existing label.
+Typing ( instead starts a normal inline link.
+
+Requires Neovim 0.11+ with markdown and markdown_inline Tree-sitter parsers.
+Keep the label being edited on one line. Insert a blank line between prose
+and reference definitions so Markdown parses them as definitions.
+
+BLINK.CMP 1.X                                      *markdown-refs-blink*
+
+Before calling Blink's setup, merge the plugin options: >lua
+    local refs = require('markdown-refs').blink({ 'markdown', 'mdx' })
+    require('blink.cmp').setup(vim.tbl_deep_extend('force', opts, refs))
+<
+blink({filetypes}) returns a table of Blink options. The default filetype
+list is { 'markdown' }. The helper selects only markdown_refs in a label,
+inherits Blink's defaults elsewhere, and permits spaces in labels.
+
+For custom per-filetype sources or a custom trigger blocklist, use the
+provider and context predicate directly in your Blink options: >lua
+    local refs = require('markdown-refs')
+    opts.sources.providers.markdown_refs = {
+      name = 'References',
+      module = 'markdown-refs.sources.blink',
+    }
+    opts.sources.per_filetype.markdown = function()
+      if refs.in_reference() then return { 'markdown_refs' } end
+      return { 'buffer', inherit_defaults = true }
+    end
+<
+Initialize the nested tables first if they do not already exist. To keep
+the menu open across spaces, omit space from the list returned by
+completion.trigger.show_on_blocked_trigger_characters inside references.
+
+NVIM-CMP                                             *markdown-refs-cmp*
+
+After cmp.setup(): >lua
+    local cmp = require('cmp')
+    cmp.register_source('markdown_refs', require('markdown-refs.sources.cmp'))
+    cmp.setup.filetype('markdown', {
+      sources = require('markdown-refs').cmp_sources(cmp.get_config().sources),
+    })
+<
+cmp_sources({sources}) returns a new list with markdown_refs added. It wraps
+existing entry filters to hide unrelated items inside references.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
