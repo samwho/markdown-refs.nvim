@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test ../tests/format.test.mjs"
+    "test": "node --test ../tests/format.test.mjs ../tests/stress.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

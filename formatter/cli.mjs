@@ -24,8 +24,8 @@ function edits(source, changes) {
 
 try {
   const {source, filetype, options} = JSON.parse(readFileSync(0, 'utf8'))
-  const {changes} = format(source, filetype, options)
-  process.stdout.write(JSON.stringify(edits(source, changes)))
+  const {changes, hasUnused} = format(source, filetype, options)
+  process.stdout.write(JSON.stringify({edits: edits(source, changes), hasUnused}))
 } catch (error) {
   process.stderr.write(error.message)
   process.exitCode = 1

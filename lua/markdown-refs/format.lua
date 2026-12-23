@@ -13,6 +13,7 @@ local defaults = {
   renumber = true,
 }
 local config = defaults
+local formatted
 
 function M.setup(opts)
   for key, value in pairs(opts or {}) do
@@ -54,6 +55,19 @@ local function run(buf, trigger)
   local tick = api.nvim_buf_get_changedtick(buf)
   local opts = config
   local ft = vim.bo[buf].filetype
+  -- An idle-time rewrite often finishes just before :write. Reuse that
+  -- result only for the exact snapshot, and never skip pending pruning.
+  if
+    trigger == 'save'
+    and formatted
+    and formatted.buf == buf
+    and formatted.tick == tick
+    and formatted.ft == ft
+    and formatted.opts == opts
+  then
+    return
+  end
+
   local input = {
     source = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n'),
     filetype = ft,
@@ -76,11 +90,15 @@ local function run(buf, trigger)
       end
       return
     end
-    local edits = vim.json.decode(result.stdout)
-    if #edits > 0 then
-      vim.lsp.util.apply_text_edits(edits, buf, 'utf-16')
+    local response = vim.json.decode(result.stdout)
+    if #response.edits > 0 then
+      vim.lsp.util.apply_text_edits(response.edits, buf, 'utf-16')
     end
-    vim.b[buf].markdown_refs_tick = api.nvim_buf_get_changedtick(buf)
+    local new_tick = api.nvim_buf_get_changedtick(buf)
+    vim.b[buf].markdown_refs_tick = new_tick
+    if not opts.prune_on_save or not response.hasUnused then
+      formatted = { buf = buf, tick = new_tick, ft = ft, opts = opts }
+    end
   end
 
   local args = { stdin = vim.json.encode(input), timeout = 3000 }

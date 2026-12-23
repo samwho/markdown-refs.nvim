@@ -126,6 +126,26 @@ local function run()
   ]])
   expect('<X text="[a](b)" />\n\n[x][1]\n\n[1]: url')
 
+  -- A successful format is only good for that filetype and configuration.
+  lua([[
+    local refs = require('markdown-refs')
+    refs.setup({on_change = false, convert = false})
+    vim.bo.filetype = 'markdown'
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '[doc](docs.md)' })
+    vim.cmd.MarkdownRefs()
+    refs.setup({on_change = false})
+    vim.cmd.write()
+  ]])
+  expect('[doc][1]\n\n[1]: docs.md')
+  lua([[
+    vim.bo.filetype = 'mdx'
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '{"[doc](docs.md)"}' })
+    vim.cmd.MarkdownRefs()
+    vim.bo.filetype = 'markdown'
+    vim.cmd.write()
+  ]])
+  expect('{"[doc][1]"}\n\n[1]: docs.md')
+
   -- Hold an asynchronous response until a newer edit and a save have landed.
   lua([[
     require('markdown-refs').setup()
@@ -145,10 +165,10 @@ local function run()
   lua([[
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { '[new](new)' })
     vim.cmd.write()
-    held({code = 0, stdout = vim.json.encode({{
+    held({code = 0, stdout = vim.json.encode({edits = {{
       range = {start = {line=0,character=0}, ['end'] = {line=0,character=1}},
       newText = 'STALE',
-    }})})
+    }}})})
   ]])
   vim.wait(100)
   assert(current() == '[new][1]\n\n[1]: new')

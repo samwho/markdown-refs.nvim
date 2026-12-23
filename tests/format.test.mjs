@@ -46,6 +46,12 @@ check('different titles are not silently lost',
 check('prefer named references over numbered duplicates, keep named aliases',
   '[one][9] [two](a) [three][alias]\n\n[9]: a\n[site]: a\n[alias]: a',
   '[one][site] [two][site] [three][alias]\n\n[site]: a\n[alias]: a')
+check('untitled paste prefers the first name even over an exact title match',
+  '[new](doc)\n\n[first]: doc "Guide"\n[second]: doc\n[1]: doc',
+  '[new][first]\n\n[first]: doc "Guide"\n[second]: doc')
+check('untitled paste prefers an exact match among numbered definitions',
+  '[new](doc)\n\n[1]: doc "Guide"\n[2]: doc',
+  '[new][1]\n\n[1]: doc\n[2]: doc "Guide"')
 check('existing duplicate numbers collapse without losing repeated uses',
   '[b][2] [a][1] [c][3]\n\n[1]: abc\n[2]: abc\n[3]: def',
   '[b][1] [a][1] [c][2]\n\n[1]: abc\n[2]: def')

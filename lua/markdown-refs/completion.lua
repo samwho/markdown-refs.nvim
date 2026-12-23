@@ -9,8 +9,26 @@ function M.items(buf, row, col, keyword_start)
     return {}
   end
 
+  local refs = references.get(buf, ctx.session)
+  -- Blink only matches the current keyword. Filter on the earlier part
+  -- first, before allocating LSP items or copying them through Vimscript.
+  if keyword_start and keyword_start > ctx.start_col then
+    local prefix = vim.trim(ctx.line:sub(ctx.start_col + 1, keyword_start))
+    if prefix ~= '' then
+      local keys = {}
+      for i, ref in ipairs(refs) do
+        keys[i] = { index = i, text = ref.label .. ' ' .. ref.destination }
+      end
+      local matches = vim.fn.matchfuzzy(keys, prefix, { key = 'text' })
+      for i, match in ipairs(matches) do
+        matches[i] = refs[match.index]
+      end
+      refs = matches
+    end
+  end
+
   local items = {}
-  for _, ref in ipairs(references.get(buf)) do
+  for _, ref in ipairs(refs) do
     table.insert(items, {
       label = ref.label,
       filterText = ref.label .. ' ' .. ref.destination,
@@ -25,15 +43,6 @@ function M.items(buf, row, col, keyword_start)
         },
       },
     })
-  end
-
-  -- Blink only matches the current keyword. Keep the portion before a
-  -- space or punctuation in the search when a new keyword starts.
-  if keyword_start and keyword_start > ctx.start_col then
-    local prefix = vim.trim(ctx.line:sub(ctx.start_col + 1, keyword_start))
-    if prefix ~= '' then
-      return vim.fn.matchfuzzy(items, prefix, { key = 'filterText' })
-    end
   end
 
   return items

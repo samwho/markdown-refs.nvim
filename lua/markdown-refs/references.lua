@@ -10,9 +10,13 @@ local definitions = [[
 
 -- Keep only the latest snapshot. Never cache completion items: both engines
 -- annotate them, and their replacement ranges depend on the cursor.
-function M.get(buf)
+function M.get(buf, session)
   local tick = vim.api.nvim_buf_get_changedtick(buf)
-  if cache and cache.buf == buf and cache.tick == tick then
+  -- Blink can restart completion after each slash, dot or space. Typing
+  -- within the same search does not change any reference definitions.
+  if cache and cache.buf == buf and (cache.tick == tick or (session and cache.session == session)) then
+    cache.tick = tick
+    cache.session = session or cache.session
     return cache.refs
   end
 
@@ -43,7 +47,7 @@ function M.get(buf)
     end
   end
 
-  cache = { buf = buf, tick = tick, refs = refs }
+  cache = { buf = buf, tick = tick, session = session, refs = refs }
   return refs
 end
 

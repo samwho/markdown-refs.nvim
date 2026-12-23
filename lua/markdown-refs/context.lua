@@ -1,5 +1,31 @@
 local M = {}
 local last
+local watching = {}
+
+-- A single changedtick can also be a multi-line paste or a whole-buffer
+-- replacement. Only carry a completion session across edits to its own line.
+local function watch(buf)
+  if watching[buf] then
+    return
+  end
+  local function reset()
+    if last and last.buf == buf then
+      last = nil
+    end
+  end
+  watching[buf] = vim.api.nvim_buf_attach(buf, false, {
+    on_lines = function(_, _, _, first, old_end, new_end)
+      if last and (first ~= last.row or old_end ~= first + 1 or new_end ~= old_end) then
+        reset()
+      end
+    end,
+    on_reload = reset,
+    on_detach = function()
+      watching[buf] = nil
+      reset()
+    end,
+  })
+end
 
 -- Both [text] and unfinished [text][ usually parse as a shortcut_link.
 -- A closing bracket (e.g. from autopairs) changes the node.
@@ -74,18 +100,24 @@ local function find(buf, tick, row, col)
   end
 
   local start = add_opener and closing or closing + 1
-  if not editing_label(buf, tick, row, col, line, start) and not is_link(buf, row, closing, masked) then
+  local session
+  if editing_label(buf, tick, row, col, line, start) then
+    session = last.result.session
+  elseif is_link(buf, row, closing, masked) then
+    watch(buf)
+    session = {}
+  else
     return
   end
   if add_opener then
-    return { start_col = start, end_col = col, line = line, add_opener = true }
+    return { start_col = start, end_col = col, line = line, add_opener = true, session = session }
   end
 
   -- Replace the whole existing label, including its ], so the cursor lands
   -- after the link. Never cross another opening bracket to find a closer.
   local close = masked:find('[%[%]]', col + 1)
   local finish = close and masked:sub(close, close) == ']' and close or col
-  return { start_col = start, end_col = finish, line = line }
+  return { start_col = start, end_col = finish, line = line, session = session }
 end
 
 -- Blink checks sources several times per keystroke; cmp filters per entry.

@@ -266,11 +266,17 @@ specified completion engine.
 
 ```sh
 nvim --clean --headless -l tests/run.lua
-node --test tests/format.test.mjs
+node --test tests/*.test.mjs
 nvim --clean --headless -l tests/format.lua
+nvim --clean --headless -l tests/stress.lua
 nvim --clean --headless -l tests/integration.lua /path/to/blink.cmp
 nvim --clean --headless -l tests/integration.lua /path/to/nvim-cmp
 ```
+
+The stress tests generate large Markdown and MDX buffers, including a
+10,000-link paragraph and a completion search across 5,000 definitions.
+Run `node --test tests/stress.test.mjs` and the `tests/stress.lua` command
+above to see timings on your machine.
 
 To rebuild the bundled parser after updating dependencies, run
 `npm ci --ignore-scripts && npm run build` inside `formatter/`.

@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test tests/format.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: npm ci --ignore-scripts && npm run build
         working-directory: formatter
       - run: git diff --exit-code -- formatter/parser.mjs formatter/parser.LICENSE
@@ -33,6 +33,7 @@ jobs:
           node-version: 22
       - run: nvim --clean --headless -l tests/run.lua
       - run: nvim --clean --headless -l tests/format.lua
+      - run: nvim --clean --headless -l tests/stress.lua
       - uses: actions/checkout@v5
         with:
           repository: saghen/blink.cmp

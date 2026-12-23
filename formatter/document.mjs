@@ -10,11 +10,19 @@ const fields = new Set([
   'definitionLabelString', 'definitionDestinationString', 'definitionTitleString',
 ])
 
-export function document(source, mdx, extraIdentifiers = []) {
+export function document(source, mdx, extraIdentifier) {
   const extensions = [frontmatter(['yaml', 'toml']), gfm()]
   if (mdx) extensions.push(mdxjs())
   const parser = parse({extensions})
-  parser.defined.push(...extraIdentifiers)
+  // Micromark appends definitions and calls includes() for every potential
+  // shortcut and full reference. Index the append-only array incrementally
+  // instead of scanning every definition for every closing bracket.
+  const ids = new Set()
+  let indexed = 0
+  parser.defined.includes = id => {
+    while (indexed < parser.defined.length) ids.add(parser.defined[indexed++])
+    return ids.has(id) || Boolean(extraIdentifier?.(id))
+  }
   const chunks = preprocess()(source, 'utf8', true)
   const events = postprocess(parser.document().write(chunks))
   const definitions = []
@@ -31,7 +39,12 @@ export function document(source, mdx, extraIdentifiers = []) {
         // Never pull a definition out of a list, blockquote or footnote.
         stack.push({type, from: start.offset, to: end.offset, topLevel: depth === 1})
       } else if (node && fields.has(type)) {
-        node[type] = {from: start.offset, to: end.offset, value: context.sliceSerialize(token)}
+        node[type] = {from: start.offset, to: end.offset}
+        // Only the offset is needed for suffixes. In particular, avoid
+        // serializing the entire resource as well as its destination/title.
+        if (type !== 'resource' && type !== 'reference') {
+          node[type].value = context.sliceSerialize(token)
+        }
       }
       depth++
     } else {

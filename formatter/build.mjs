@@ -3,7 +3,30 @@ import {build} from 'esbuild'
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 
+// micromark 4.0.3 merges adjacent data tokens with a splice per run, moving
+// the remaining events each time. For long paragraphs, batch the same removals
+// with the EditMap already used by its line-suffix resolver. Fail on upstream
+// changes so an upgrade cannot silently apply only part of this workaround.
+const batchTextEdits = {
+  name: 'batch-micromark-text-edits',
+  setup(build) {
+    build.onLoad({filter: /[/\\]micromark[/\\]lib[/\\]initialize[/\\]text\.js$/}, ({path}) => {
+      let contents = readFileSync(path, 'utf8')
+      function replace(before, after) {
+        if (contents.split(before).length !== 2) throw new Error('Review micromark text resolver patch')
+        contents = contents.replace(before, after)
+      }
+      replace('let enter;', 'let enter, edits;')
+      replace('events.splice(enter + 2, index - enter - 2);\n          index = enter + 2;',
+        '(edits ??= new EditMap()).add(enter + 2, index - enter - 2, []);')
+      replace('return extraResolver ?', 'edits?.consume(events); return extraResolver ?')
+      return {contents}
+    })
+  },
+}
+
 const {metafile} = await build({
+  plugins: [batchTextEdits],
   stdin: {resolveDir: process.cwd(), contents: `
     export {parse, postprocess, preprocess} from 'micromark'
     export {gfm} from 'micromark-extension-gfm'

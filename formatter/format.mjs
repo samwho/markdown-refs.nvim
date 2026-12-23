@@ -28,9 +28,12 @@ function plan(doc, options, reserved) {
 
   function remember(ref) {
     if (!options.deduplicate) return
-    const choices = byUrl.get(ref.url) ?? []
-    choices.push(ref)
-    byUrl.set(ref.url, choices)
+    let choices = byUrl.get(ref.url)
+    if (!choices) {
+      choices = {first: ref, byTitle: new Map()}
+      byUrl.set(ref.url, choices)
+    }
+    if (!choices.byTitle.has(ref.title)) choices.byTitle.set(ref.title, ref)
   }
 
   // Prefer a human name over a number. Keep intentional named aliases and
@@ -40,7 +43,7 @@ function plan(doc, options, reserved) {
   }
   for (const ref of byId.values()) {
     if (!ref.numeric) continue
-    const match = byUrl.get(ref.url)?.find(candidate => candidate.title === ref.title)
+    const match = byUrl.get(ref.url)?.byTitle.get(ref.title)
     if (match && ref.movable && ref.nodes.length === 1) {
       byId.set(ref.id, match)
       remove.add(ref.nodes[0])
@@ -53,9 +56,11 @@ function plan(doc, options, reserved) {
     let ref
     if (link.resource) {
       if (!options.convert || link.type !== 'link' || !link.url) continue
-      const choices = byUrl.get(link.url) ?? []
-      ref = choices.find(candidate => candidate.title === link.title)
-      if (!link.title) ref = choices.find(candidate => !candidate.numeric) ?? ref ?? choices[0]
+      const choices = byUrl.get(link.url)
+      ref = choices?.byTitle.get(link.title)
+      // Names were indexed first. For a paste without a tooltip, prefer
+      // the first name, then an exact numeric match, then any number.
+      if (!link.title && choices && (!choices.first.numeric || !ref)) ref = choices.first
       if (!ref) {
         ref = {numeric: true, movable: true, url: link.url, title: link.title, nodes: [], inline: link}
         remember(ref)
@@ -90,7 +95,7 @@ function plan(doc, options, reserved) {
     while (reserved.has(String(next))) next++
     ref.label = String(next++)
   }
-  return {ordered, uses, remove}
+  return {ordered, uses, remove, hasUnused: ordered.size > used.size}
 }
 
 function definitionText(source, ref) {
@@ -147,7 +152,7 @@ function footer(source, remove, lines, edit) {
 }
 
 function rewrite(source, doc, options, reserved) {
-  const {uses, ordered, remove} = plan(doc, options, reserved)
+  const {uses, ordered, remove, hasUnused} = plan(doc, options, reserved)
   const changes = []
   function edit(from, to, text) {
     if (source.slice(from, to) !== text) changes.push({from, to, text})
@@ -181,7 +186,7 @@ function rewrite(source, doc, options, reserved) {
     output += source.slice(cursor, from) + text
     cursor = to
   }
-  return {output: output + source.slice(cursor), changes, ordered}
+  return {output: output + source.slice(cursor), changes, ordered, hasUnused}
 }
 
 function targets(doc) {
@@ -222,6 +227,7 @@ export function format(source, filetype = 'markdown', options = {}) {
 
   const reserved = new Set()
   for (;;) {
+    const firstAttempt = reserved.size === 0
     const {ordered, ...result} = rewrite(source, doc, settings, reserved)
     if (!result.changes.length) return result
     // Re-parse before applying anything. An unclosed fence, for example,
@@ -232,10 +238,14 @@ export function format(source, filetype = 'markdown', options = {}) {
     // A newly assigned number can make literal [1] or [text][1] resolve.
     // Ask the parser which new identifiers would capture existing prose.
     const known = new Set(doc.definitions.map(node => node.id))
-    const candidates = after.definitions.map(node => node.id).filter(id => !known.has(id))
+    const candidates = new Set(after.definitions.map(node => node.id).filter(id => !known.has(id)))
     const size = reserved.size
-    if (candidates.length) {
-      for (const link of document(source, mdx, candidates).links) {
+    if (candidates.size) {
+      // Probe all numbers at once: a run of literal [1], [2], ... would
+      // otherwise require two full parses per number. If nested syntax
+      // hides another conflict, retry with just the proposed labels.
+      const probe = firstAttempt ? numbered : id => candidates.has(id)
+      for (const link of document(source, mdx, probe).links) {
         if (link.id && !known.has(link.id)) reserved.add(link.id)
       }
     }
