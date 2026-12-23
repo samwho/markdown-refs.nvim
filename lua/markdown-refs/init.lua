@@ -1,6 +1,10 @@
 local context = require('markdown-refs.context')
 local M = {}
 
+function M.setup(opts)
+  require('markdown-refs.format').setup(opts)
+end
+
 function M.in_reference()
   return context.current() ~= nil
 end

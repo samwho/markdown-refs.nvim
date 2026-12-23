@@ -1,4 +1,4 @@
-*markdown-refs.txt*    Markdown reference completion
+*markdown-refs.txt*    Markdown reference completion and formatting
 
                                                         *markdown-refs*
 Type the ] in [link text] or ![alt text] to see references in the current
@@ -10,6 +10,37 @@ Typing ( instead starts a normal inline link.
 Requires Neovim 0.11+ with markdown and markdown_inline Tree-sitter parsers.
 Keep the label being edited on one line. Insert a blank line between prose
 and reference definitions so Markdown parses them as definitions.
+
+FORMATTING                                      *markdown-refs-format*
+
+Requires Node.js 18+ on PATH. No npm install is needed. Formatting runs by
+default in modifiable Markdown and MDX files, after normal-mode edits or
+leaving Insert mode and before writing. It never saves a file on its own.
+Only a write removes unused top-level definitions (named and numbered).
+While editing, unused definitions remain available for completion.
+
+                                                        *:MarkdownRefs*
+:MarkdownRefs   Convert inline links and organize definitions now. The
+                formatter reuses names, numbers new destinations and keeps
+                the list at the bottom in first-use order. Inline images
+                are not converted. Existing image references are updated.
+
+Defaults (all settings are optional): >lua
+    require('markdown-refs').setup({
+      enabled = true,     -- formatting only; completion is independent
+      on_change = true,   -- 200 ms after changes, only in Normal mode
+      on_save = true,     -- BufWritePre
+      prune_on_save = true, -- remove unused definitions on write
+      convert = true,     -- convert inline links
+      deduplicate = true, -- merge duplicate numbers, prefer names
+      sort = true,        -- order top-level definitions by first use
+      renumber = true,    -- renumber numeric labels and uses together
+    })
+<
+Set both on_change and on_save to false for manual operation only.
+Set vim.b.markdown_refs_disable = true to skip the current buffer.
+The parser does not run MDX code. Unsafe edits and stale results are
+discarded. Definitions in lists or quotes stay in place.
 
 BLINK.CMP 1.X                                      *markdown-refs-blink*
 

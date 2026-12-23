@@ -5,6 +5,18 @@ permissions:
   contents: read
 
 jobs:
+  parser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test tests/format.test.mjs
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: formatter
+      - run: git diff --exit-code -- formatter/parser.mjs formatter/parser.LICENSE
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -16,7 +28,11 @@ jobs:
         with:
           neovim: true
           version: ${{ matrix.version }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
       - run: nvim --clean --headless -l tests/run.lua
+      - run: nvim --clean --headless -l tests/format.lua
       - uses: actions/checkout@v5
         with:
           repository: saghen/blink.cmp
