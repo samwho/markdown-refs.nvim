@@ -92,6 +92,14 @@ local function run(buf, trigger)
     end
     local response = vim.json.decode(result.stdout)
     if #response.edits > 0 then
+      -- Both idle renumbering and save-time pruning belong to the user's
+      -- edit. Never join a manual command, a clean write, or an undone branch.
+      if trigger ~= 'manual' and buf == api.nvim_get_current_buf() and vim.bo[buf].modified then
+        local undo = vim.fn.undotree()
+        if undo.seq_cur > 0 and undo.seq_cur == undo.seq_last then
+          vim.cmd.undojoin()
+        end
+      end
       vim.lsp.util.apply_text_edits(response.edits, buf, 'utf-16')
     end
     local new_tick = api.nvim_buf_get_changedtick(buf)

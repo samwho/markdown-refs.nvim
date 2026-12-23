@@ -19,6 +19,10 @@ leaving Insert mode and before writing. It never saves a file on its own.
 Only a write removes unused top-level definitions (named and numbered).
 While editing, unused definitions remain available for completion.
 
+Automatic formatting shares an undo step with your edit. After deleting a
+paragraph and saving, press |u| once to restore the paragraph and its
+references. |CTRL-R| redoes both. A manual :MarkdownRefs is a separate step.
+
                                                         *:MarkdownRefs*
 :MarkdownRefs   Convert inline links and organize definitions now. The
                 formatter reuses names, numbers new destinations and keeps

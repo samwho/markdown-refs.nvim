@@ -30,7 +30,44 @@ local function expect(text)
   end
 end
 
+local undo_path = vim.fn.tempname() .. '.md'
+local function deletion()
+  local paragraph = 'Read [one][1] and [two][2].\n\n'
+  local tail = 'Keep [three][3].\n\n[1]: a\n[2]: b\n[3]: c'
+  local original = 'Heading\n\n' .. paragraph .. tail
+  local edited = 'Heading!\n\n' .. paragraph .. tail
+  local saved = 'Heading!\n\nKeep [three][1].\n\n[1]: c'
+  vim.fn.writefile(vim.split(original, '\n'), undo_path)
+  lua('vim.cmd.edit(vim.fn.fnameescape(...))', undo_path)
+  input('A!<Esc>')
+  expect(edited)
+
+  -- Allow idle renumbering to finish before the separate save-time prune.
+  input('3Gdap')
+  expect(saved .. '\n[2]: a\n[3]: b')
+  input(':w<CR>')
+  expect(saved)
+  input('u')
+  expect(edited)
+  assert(table.concat(vim.fn.readfile(undo_path), '\n') == saved)
+  input('<C-r>')
+  expect(saved)
+  assert(not lua('return vim.bo.modified'), 'redo did not return to the saved state')
+
+  -- A quick write does both passes at once. Preserve the earlier heading edit.
+  input('u')
+  expect(edited)
+  input('3Gdap:w<CR>')
+  expect(saved)
+  input('u')
+  expect(edited)
+  input('u')
+  expect(original)
+  lua('vim.cmd("bwipeout!")')
+end
+
 local function run()
+  deletion()
   local before = '😄 [a][1] [c][2]\n\n[1]: a\n[2]: c'
   vim.fn.writefile(vim.split(before, '\n'), path)
   local setup = [[
@@ -42,13 +79,12 @@ local function run()
   lua(setup, path)
 
   input('"aP')
-  local pasted = '😄 [a][1] [b](b) [c][2]\n\n[1]: a\n[2]: c'
   local after = '😄 [a][1] [b][2] [c][3]\n\n[1]: a\n[2]: b\n[3]: c'
   expect(after)
   input('u')
-  expect(pasted)
+  expect(before)
   vim.wait(450)
-  assert(current() == pasted, 'automatic formatting fought undo')
+  assert(current() == before, 'automatic formatting fought undo')
   input('<C-r>')
   expect(after)
   assert(table.concat(vim.fn.readfile(path), '\n') == before, 'the plugin must not save the file')
@@ -81,6 +117,9 @@ local function run()
     vim.cmd.write()
   ]])
   assert(current() == 'Draft' and #vim.fn.readfile(path) == 1)
+  -- A clean write has no user edit to join. Don't consume the prior save.
+  input('u')
+  expect('Draft\n\n[future]: x')
 
   lua([[
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { '🚀 [π](x) [世界](y)' })
@@ -101,8 +140,19 @@ local function run()
     vim.cmd.write()
   ]])
   assert(current() == '[new](z)' and vim.fn.readfile(path)[1] == '[new](z)')
+  -- A manual rewrite is a command in its own right, even with unsaved edits.
+  input('A!<Esc>')
+  expect('[new](z)!')
   lua('vim.cmd.MarkdownRefs()')
-  expect('[new][1]\n\n[1]: z')
+  expect('[new][1]!\n\n[1]: z')
+  input('u')
+  expect('[new](z)!')
+
+  -- Writing after undo must not attempt :undojoin on an undone branch (E790).
+  lua("require('markdown-refs').setup({ on_change = false }); vim.cmd.write()")
+  expect('[new][1]!\n\n[1]: z')
+  input('u')
+  expect('[new](z)!')
 
   lua([[
     local refs = require('markdown-refs')
@@ -177,5 +227,6 @@ end
 local ok, err = pcall(run)
 vim.fn.jobstop(nvim)
 vim.fn.delete(path)
+vim.fn.delete(undo_path)
 assert(ok, err)
 print('markdown-refs: editing, undo, save, commands and stale-response tests passed')

@@ -90,9 +90,12 @@ using them would turn literal bracketed text into a link.
 <summary>Format after an edit, then undo and redo · <code>on_change</code></summary>
 
 After a normal-mode edit or leaving Insert mode, formatting waits for
-200 ms of idle time. Press `u` to undo just the rewrite or `Ctrl-R` to redo it.
+200 ms of idle time. Automatic formatting shares an undo step with your
+edit. Delete a paragraph and save, then press `u` once to restore the
+paragraph and its references. `Ctrl-R` redoes both. The manual
+`:MarkdownRefs` command has its own undo step.
 
-![A pasted announcement link is converted on leaving Insert mode, undone, and redone.](doc/on_change.gif)
+![Pasting an announcement link creates a reference. Undo removes the new line and its definition; redo restores both.](doc/on_change.gif)
 
 </details>
 
